@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment Rail Calculator</title>
+<meta name="claude:search" content="A calculator comparing the full cost of paying a US supplier from Brazil by bank FX or by stablecoin. Change the payment size, fees, timing and licence route to see a cost breakdown, break-even size and recommendation. White page with stacked cost bars and a yellow result panel. Also: USDC vs wire transfer cost comparison.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap">
+<style>
+/* VOICE work, a money tool
+   IDEA an audit working paper: the finding, then the sum behind it
+   PICTURE two stacked cost bars on one scale, live
+   COLOUR white, ink, slate; yellow behind the recommendation only
+   TYPE Manrope
+   LAYOUT result left, inputs right; on a phone result first */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f2f4f5);--mute:light-dark(#55606a,#a9b3bc);--line:light-dark(#cfd5da,#39424a);--key:#ffd84a;
+--c1:light-dark(#23343f,#dce5eb);--c2:light-dark(#4f7180,#9dbac8);--c3:light-dark(#a3493d,#e58d80);--c4:light-dark(#8199a4,#6f8894);--c5:light-dark(#b1bfc6,#4f636d);--c6:light-dark(#c98f2b,#d9a545)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:clamp(22px,3vw,40px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.08;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;margin:0 0 10px}p{margin:0 0 12px;max-width:70ch}a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Stablecoin or fiat for a supplier payment?</h1>
+<p>A company in Brazil pays a supplier in the US. Compare the full cost of each rail, then check whether you can use it.</p>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:20px;align-items:start}
+.verdict{background:var(--key);color:#101418;padding:20px 22px}
+.verdict strong{display:block;font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.02em;margin-bottom:8px}
+.verdict p{margin:0}
+.rail{margin-top:20px}.rail div:first-child{display:flex;justify-content:space-between;font-weight:700}
+.bar{display:flex;height:54px;margin-top:6px}.bar i{display:block;transition:width .2s}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
+.figs b{display:block;font-size:20px}.figs span{font-size:14px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}
+th,td{text-align:right;padding:7px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}td i{display:inline-block;width:12px;height:12px;margin-right:8px}
+tfoot td{font-weight:700}
+fieldset{border:0;border-top:1px solid var(--line);margin:0 0 16px;padding:12px 0 0}
+legend{font-weight:700;padding:0 8px 0 0}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 118px;gap:12px;align-items:center;margin-bottom:8px;font-size:15px}
+.f.wide{grid-template-columns:minmax(0,1fr)}
+input[type=number],select{width:100%;height:44px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--mute);padding:0 10px}
+input[type=checkbox]{width:22px;height:22px;justify-self:end;accent-color:var(--c2)}
+.check{min-height:44px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:clamp(20px,3vw,44px);border-top:1px solid var(--line);margin-top:30px;padding-top:22px}
+.notes li{margin-bottom:8px}.notes ul{margin:0;padding-left:20px}
+@media(min-width:681px) and (min-height:820px){.top>section{position:sticky;top:16px}}
+@media(max-width:680px){.top,.notes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="top">
+<section aria-label="Result">
+  <div class="verdict" aria-live="polite"><strong id="head"></strong><p id="why"></p></div>
+  <div class="rail"><div><span>Fiat</span><span id="tFiat"></span></div><div class="bar" id="bFiat" aria-hidden="true"></div></div>
+  <div class="rail"><div><span>Stablecoin</span><span id="tStable"></span></div><div class="bar" id="bStable" aria-hidden="true"></div></div>
+  <div class="figs">
+    <div><b id="sSave"></b><span>stablecoin saving per payment</span></div>
+    <div><b id="sMonth"></b><span>stablecoin saving per month</span></div>
+    <div><b id="sEven"></b><span>payment size above which stablecoin is cheaper</span></div>
+  </div>
+  <table><thead><tr><th>Cost per payment</th><th>Fiat</th><th>Stablecoin</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table>
+</section>
+<form id="form" aria-label="Inputs">
+  <p>The starting values are examples, not provider quotes. Replace them with real ones.</p>
+  <fieldset><legend>Payment</legend>
+    <label class="f">Supplier receives (USD)<input type="number" id="amount" min="1" step="any"></label>
+    <label class="f">Payments per month<input type="number" id="paymentsPerMonth" min="0" step="any"></label>
+    <label class="f wide">Who would send the stablecoins from Brazil?<select id="route"><option value="unconfirmed">Not confirmed yet</option><option value="efx">An eFX provider</option><option value="vasp">An authorised virtual asset provider or bank</option></select></label>
+    <label class="f check">Supplier is happy to keep USDC<input type="checkbox" id="supplierTakesUsdc"></label>
+  </fieldset>
+  <fieldset><legend>Fiat rail</legend>
+    <label class="f">FX spread (%)<input type="number" id="fiat.spread" min="0" step="any"></label>
+    <label class="f">Tax (%)<input type="number" id="fiat.tax" min="0" step="any"></label>
+    <label class="f">Fixed fees (USD)<input type="number" id="fiat.fixed" min="0" step="any"></label>
+    <label class="f">Staff time (minutes)<input type="number" id="fiat.minutes" min="0" step="any"></label>
+    <label class="f">Time to arrive (hours)<input type="number" id="fiat.hours" min="0" step="any"></label>
+  </fieldset>
+  <fieldset><legend>Stablecoin rail</legend>
+    <label class="f">On-ramp, BRL to USDC (%)<input type="number" id="stable.spread" min="0" step="any"></label>
+    <label class="f">Off-ramp, USDC to USD (%)<input type="number" id="stable.offRamp" min="0" step="any"></label>
+    <label class="f">Tax (%)<input type="number" id="stable.tax" min="0" step="any"></label>
+    <label class="f">Network and screening fees (USD)<input type="number" id="stable.fixed" min="0" step="any"></label>
+    <label class="f">Staff time (minutes)<input type="number" id="stable.minutes" min="0" step="any"></label>
+    <label class="f">Time to arrive (hours)<input type="number" id="stable.hours" min="0" step="any"></label>
+  </fieldset>
+  <fieldset><legend>Your business</legend>
+    <label class="f">Finance team cost (USD per hour)<input type="number" id="hourlyCost" min="0" step="any"></label>
+    <label class="f">Cost of capital (% per year)<input type="number" id="capitalRate" min="0" step="any"></label>
+    <label class="f">Smallest saving worth switching for (%)<input type="number" id="minSaving" min="0" step="any"></label>
+  </fieldset>
+  <button type="button" id="reset">Reset to example</button>
+</form>
+</div>
+<div class="notes">
+<section><h2>Rules come before cost</h2>
+<p>Since 1 October 2026, Brazil’s Resolution BCB 561 has barred eFX providers from settling with overseas counterparties in stablecoins. Licensed virtual asset providers can still use them under a separate framework.</p>
+<p><a href="https://www.ledgerinsights.com/brazil-imposes-partial-ban-on-stablecoins-crypto-for-cross-border-payments-and-fx/">Read the Ledger Insights summary</a>. This tool simplifies the rules and is not legal or tax advice.</p></section>
+<section><h2>What the model leaves out</h2>
+<ul><li>Live exchange rates and provider quotes</li><li>Tax rules: both tax fields start at zero, so enter the rate that applies</li><li>Depegging, custody and failed-payment risk</li><li>The one-off cost of integrating a new provider</li></ul></section>
+</div>
+</main>
+<script src="calc.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const usd = (n) => (n < 0 ? '−$' : '$') + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const whole = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const PARTS = [['conversion', 'FX or on-ramp', 1], ['offRamp', 'Off-ramp', 2], ['tax', 'Tax', 3], ['fees', 'Fixed fees', 4], ['staff', 'Staff time', 5], ['cashInTransit', 'Cash in transit', 6]];
+const fields = [...document.querySelectorAll('#form input, #form select')];
+
+function fill(s) {
+  for (const el of fields) {
+    const v = el.id.split('.').reduce((o, k) => o[k], s);
+    if (el.type === 'checkbox') el.checked = v; else el.value = v;
+  }
+}
+// Returns null while any number is missing or out of range.
+function read() {
+  const s = structuredClone(RailCalc.DEFAULTS);
+  for (const el of fields) {
+    if (el.type === 'number' && (el.value === '' || !el.checkValidity())) return null;
+    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
+    const [a, b] = el.id.split('.');
+    if (b) s[a][b] = v; else s[a] = v;
+  }
+  return s;
+}
+function message(r, s) {
+  const pct = Math.abs(r.savingPct).toFixed(2) + '%';
+  return {
+    'not-permitted': ['Use fiat', 'An eFX provider can’t settle this payment abroad in stablecoins, whatever the cost difference.'],
+    'fiat-cheaper': ['Use fiat', 'Stablecoin would not save money on this payment.'],
+    'saving-too-small': ['Use fiat', `Stablecoin saves ${pct}, below your ${s.minSaving}% threshold for switching.`],
+    'route-unconfirmed': ['Use fiat for now', `Stablecoin looks ${pct} cheaper, but confirm the licence route with compliance first.`],
+    'pilot': ['Pilot stablecoin', `It saves ${pct} of the payment. Start small and keep fiat as the fallback.`],
+  }[r.decision.reason];
+}
+function draw() {
+  const s = read();
+  if (!s) { $('head').textContent = 'Check the inputs'; $('why').textContent = 'Every field needs a number of zero or more, and the payment must be at least $1. The figures below are from the last valid inputs.'; return; }
+  const r = RailCalc.compare(s);
+  [$('head').textContent, $('why').textContent] = message(r, s);
+  const max = Math.max(r.fiat.total, r.stable.total) || 1;
+  const bar = (x) => PARTS.map(([k, , c]) => `<i style="width:${x.parts[k] / max * 100}%;background:var(--c${c})"></i>`).join('');
+  $('bFiat').innerHTML = bar(r.fiat); $('bStable').innerHTML = bar(r.stable);
+  $('tFiat').textContent = usd(r.fiat.total); $('tStable').textContent = usd(r.stable.total);
+  $('sSave').textContent = usd(r.saving); $('sMonth').textContent = usd(r.monthlySaving);
+  $('sEven').textContent = r.breakEven === null ? 'None' : r.breakEven === 0 ? 'Any size' : whole(r.breakEven);
+  $('rows').innerHTML = PARTS.map(([k, name, c]) => `<tr><td><i style="background:var(--c${c})"></i>${name}</td><td>${usd(r.fiat.parts[k])}</td><td>${usd(r.stable.parts[k])}</td></tr>`).join('');
+  $('foot').innerHTML = `<tr><td>Total</td><td>${usd(r.fiat.total)}</td><td>${usd(r.stable.total)}</td></tr>`;
+}
+$('form').addEventListener('input', draw);
+$('form').addEventListener('submit', (e) => e.preventDefault());
+$('reset').addEventListener('click', () => { fill(RailCalc.DEFAULTS); draw(); });
+fill(RailCalc.DEFAULTS); draw();
+}
+</script>
+</body>
+</html>
