@@ -60,6 +60,10 @@ This is a learning prototype, not a model of any real issuer. The data, exchange
 
 I defined the problem with Claude, which wrote the code. The SQL is in [`sql/`](sql), in the order it runs.
 
+## What I'd build next
+
+**Weekend settlement.** USDC can move on a Saturday, but most bank transfers can't. If the issuer pays in USDC before the customer's local currency arrives, someone has to fund the gap and carry the exchange-rate risk. I'd add bank working days to the data and measure how much cash is tied up each weekend, by country.
+
 ## Tests
 
 ```bash
